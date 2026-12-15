@@ -1,0 +1,37 @@
+# Rassemble chaque jour les limites et dos-d'âne validés par les conducteurs
+# (lus dans Firebase) et les publie dans la Release « communaute ».
+# Se lance tout seul chaque nuit, ou à la main (onglet Actions →
+# « Communauté IzzyRoute » → « Run workflow »).
+# Pour aller plus vite, il suffira de changer la ligne « cron ».
+name: Communauté IzzyRoute
+
+on:
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  communaute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Lire Firebase et garder ce qui est validé
+        env:
+          FIREBASE_PROJECT: izzyroute
+        run: python tools/build_community.py
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view communaute >/dev/null 2>&1 || \
+            gh release create communaute --latest=false \
+              --title "Données de la communauté" \
+              --notes "Limites et dos-d'âne validés par les conducteurs IzzyRoute, mis à jour chaque jour."
+          gh release upload communaute out/community.json.gz --clobber
