@@ -1,0 +1,35 @@
+# Prépare les cartes hors ligne d'IzzyRoute et les publie dans une « Release ».
+# Se lance tout seul le 1er de chaque mois, ou à la main (onglet Actions →
+# « Cartes IzzyRoute » → « Run workflow »).
+name: Cartes IzzyRoute
+
+on:
+  schedule:
+    - cron: '17 3 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cartes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Installer le lecteur OpenStreetMap
+        run: pip install osmium
+      - name: Préparer les cartes
+        run: python tools/build_zones.py
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="cartes-$(date +%Y-%m-%d-%H%M)"
+          gh release create "$TAG" out/*.izr.gz out/catalog.json \
+            --title "Cartes du $(date +%d/%m/%Y)" \
+            --notes "Routes et limites de vitesse tirées d'OpenStreetMap. Données © contributeurs OpenStreetMap, sous licence ODbL." \
+            --latest
